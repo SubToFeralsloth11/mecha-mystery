@@ -116,11 +116,11 @@ func _build_stage() -> void:
 	var inn := _robot(Vector3(-3.4, 0, 1.8), 40.0, Color(0.95, 0.75, 0.25), "", RobotRig.Pose.STAND)
 	inn.set_hat("res://assets/models/hat_party.glb")
 	# camouflage the chameleon robot against the wall once it has posed
-	get_tree().create_timer(0.6).timeout.connect(func():
+	create_tween().tween_callback(func():
 		var sp := {"surf": "wall_damask", "color": Color("#7a2530"), "point": Vector3(0, 3, -4.05), "normal": Vector3(0, 0, 1)}
 		ChameleonBot.project_paint(cham, sp, 8, 0.0, 1.0, 0)
 		# leave one arm unpainted so players can spot the trick
-		cham.fill_part("upper_arm_r", Color(0.94, 0.94, 0.94)))
+		cham.fill_part("upper_arm_r", Color(0.94, 0.94, 0.94))).set_delay(0.6)
 	cam = Camera3D.new()
 	cam.fov = 50
 	stage.add_child(cam)
@@ -431,6 +431,6 @@ func _apply_hero() -> void:
 	var k: Array = Game.KNIVES[Game.equipped.knife]
 	hero.hold("")
 	hero.hold("knife", Color(k[1]), k[3])
-	get_tree().create_timer(2.0).timeout.connect(func(): if is_instance_valid(hero): hero.hold(""))
+	create_tween().tween_callback(func(): hero.hold("")).set_delay(2.0)
 	hero.play_action("taunt")
 	_refresh_profile()

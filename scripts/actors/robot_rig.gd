@@ -130,10 +130,10 @@ func _build() -> void:
 			continue
 		var piv: Node3D = pivots[PART_PIVOT[pname]]
 		var rest: Vector3 = JOINTS[PART_PIVOT[pname]][0]
+		m.owner = null
 		m.get_parent().remove_child(m)
 		piv.add_child(m)
 		m.transform = Transform3D(Basis(), -rest)
-		m.owner = null
 		parts[pname] = m
 		if PART_REGION.has(pname):
 			var reg: Array = REGIONS[PART_REGION[pname]]

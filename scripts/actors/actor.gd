@@ -74,12 +74,22 @@ func setup(n: String, col: Color, player := false) -> void:
 		nametag.visible = false
 
 
+const POSE_HEIGHT := [1.0, 0.62, 0.45, 0.2, 1.0, 1.0, 0.45, 1.0] # body centre per RobotRig.Pose
+
+
+func _pose_scale() -> float:
+	if rig == null or rig.speed > 0.4:
+		return 1.0
+	return POSE_HEIGHT[rig.pose]
+
+
 func eye_pos() -> Vector3:
-	return global_position + Vector3(0, 1.6 - _crouch * 0.45, 0)
+	var ps := _pose_scale()
+	return global_position + Vector3(0, (1.6 - _crouch * 0.45) * (ps if ps < 1.0 else 1.0) + (0.15 if ps < 1.0 else 0.0), 0)
 
 
 func center_pos() -> Vector3:
-	return global_position + Vector3(0, 1.0 - _crouch * 0.3, 0)
+	return global_position + Vector3(0, (1.0 - _crouch * 0.3) * _pose_scale(), 0)
 
 
 func forward() -> Vector3:

@@ -235,7 +235,7 @@ func try_shoot(a: Actor, target: Vector3) -> bool:
 	fx.muzzle(muzzle, dir)
 	fx.tracer(muzzle, end)
 	Sfx.play3d("gunshot", muzzle, 2.0, 0.05)
-	get_tree().create_timer(0.7, false).timeout.connect(func():
+	after(0.7, func():
 		if is_instance_valid(a) and a.alive:
 			Sfx.play3d("gun_reload", a.center_pos(), -8.0))
 	if a == player:
@@ -250,7 +250,7 @@ func try_shoot(a: Actor, target: Vector3) -> bool:
 			if v.role != "murderer":
 				# shooting an innocent costs the shooter their life
 				if a.alive:
-					get_tree().create_timer(0.25, false).timeout.connect(func():
+					after(0.25, func():
 						if a.alive and not over:
 							system("%s shot an innocent and paid for it!" % a.display_name, Color(1, 0.5, 0.4))
 							_kill(a, null, "penalty", Vector3.ZERO))
@@ -294,7 +294,7 @@ func _kill(v: Actor, killer: Actor, cause: String, impulse: Vector3) -> void:
 	if v == player and not headless_sim:
 		cam.shake = 0.8
 		hud.show_death(killer.display_name if killer else "yourself", cause)
-		get_tree().create_timer(2.0, false).timeout.connect(func():
+		after(2.0, func():
 			if not over:
 				spectate_next())
 	_check_win()
@@ -410,7 +410,7 @@ func _end(winner: String, text: String) -> void:
 		rows.append({"name": a.display_name, "role": a.role, "alive": a.alive, "coins": a.data.get("coins", 0), "kills": a.data.get("kills", 0), "color": a.body_color, "you": a == p})
 	var summary := {"mode": "murder", "winner": winner, "text": text, "won": won, "coins": coins_earned, "xp": xp,
 		"murderer": murderer.display_name, "sheriff": sheriff.display_name, "hero": hero.display_name if hero else "", "rows": rows}
-	get_tree().create_timer(3.5 if not headless_sim else 0.1, false).timeout.connect(func(): finish(summary))
+	after(3.5 if not headless_sim else 0.1, func(): finish(summary))
 	if not headless_sim:
 		hud.flash_text(("VICTORY!" if won else "DEFEAT") + "\n" + text, Color(0.5, 1, 0.6) if won else Color(1, 0.45, 0.4))
 

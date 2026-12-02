@@ -42,9 +42,14 @@ func start(cfg: Dictionary) -> void:
 	load_progress.emit("Baking navigation...", 0.35)
 	await get_tree().process_frame
 	await get_tree().physics_frame
+	var nav_map := map.get_world_3d().navigation_map
+	var it := NavigationServer3D.map_get_iteration_id(nav_map)
 	map.bake_navigation()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	# navigation maps sync asynchronously: wait until the baked region is live
+	for i in 300:
+		await get_tree().physics_frame
+		if NavigationServer3D.map_get_iteration_id(nav_map) != it and map.random_nav_point() != Vector3.ZERO:
+			break
 	load_progress.emit("Scouting hiding spots...", 0.6)
 	await get_tree().process_frame
 	map.analyze()
@@ -212,3 +217,8 @@ func finish(summary: Dictionary) -> void:
 		pc.enabled = false
 		pc.capture_mouse(false)
 	finished.emit(summary)
+
+
+## Delayed callback owned by the match (dies with it, pauses with it).
+func after(delay: float, cb: Callable) -> void:
+	create_tween().tween_callback(cb).set_delay(maxf(delay, 0.0))

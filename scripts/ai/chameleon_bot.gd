@@ -75,9 +75,17 @@ static func block_color(rig: RobotRig, sp: Dictionary, px: int, py: int) -> Colo
 	var part := rig.part_for_rest(region, rest.y)
 	var w := rig.rest_to_world(rest, part)
 	var surf: String = sp.get("surf", "")
+	var n: Vector3 = sp.normal
+	# look straight back from in front of this body point: catches multi-coloured props,
+	# edges, door frames and whatever else really sits behind the robot
+	var space := rig.get_world_3d().direct_space_state
+	var from := w + n * 0.6
+	var rq := PhysicsRayQueryParameters3D.create(from, from - n * 2.4, 1 | 16)
+	var hit := space.intersect_ray(rq)
+	if not hit.is_empty():
+		return SurfaceLib.hit_color(hit)
 	if surf == "":
 		return sp.color
-	var n: Vector3 = sp.normal
 	var q: Vector3 = w - n * (w - (sp.point as Vector3)).dot(n)
 	return SurfaceLib.color_at(surf, q, n)
 
@@ -143,7 +151,7 @@ func on_found(by: Actor) -> void:
 		lines += ["nice eyes", "u cheater lol", "how did u find me"]
 	var msg := humanize(lines.pick_random())
 	if randf() < 0.4 + chatty * 0.5:
-		cm.get_tree().create_timer(randf_range(0.6, 2.0), false).timeout.connect(func(): cm.chat(actor, msg))
+		cm.after(randf_range(0.6, 2.0), func(): cm.chat(actor, msg))
 
 
 func on_i_found(h: Actor) -> void:
@@ -257,6 +265,8 @@ func _choose_spot(urgent: bool) -> void:
 		var sc := randf() * lerpf(1.6, 0.6, skill)
 		sc += (0.6 if s.busy < 0.1 else (0.25 if s.busy < 0.25 else 0.0)) * skill
 		sc += clampf(s.pos.distance_to(cm.map.seeker_spawn) / 25.0, 0.0, 1.0) * 0.5
+		if not s.tall and s.kind != "floor":
+			sc -= 0.35 * skill
 		if s.kind == "prop":
 			sc += 0.25
 		if s.kind == "floor":
@@ -547,7 +557,7 @@ func _perceive(dt: float) -> void:
 		var mis: float = mm.x
 		var tol := 0.055
 		var rate := maxf(0.0, mis - tol) * 3.2
-		if mm.y > 2.2:
+		if mm.y > 2.2 and h.rig.pose != RobotRig.Pose.FLAT:
 			rate += 0.22 # silhouette stands out against a distant background
 		var spd := h.hspeed()
 		if spd > 0.3:

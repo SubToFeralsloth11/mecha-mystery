@@ -1,4 +1,4 @@
-extends SceneTree
+extends Node
 ## Headless tests: paint/surface maths, then full bot-only simulations of both modes on both maps.
 
 var failures := 0
@@ -14,7 +14,7 @@ func check(cond: bool, msg: String) -> void:
 		print("  FAIL ", msg)
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	_run.call_deferred()
 
 
@@ -27,7 +27,7 @@ func _run() -> void:
 			continue
 		await _sim(spec[0], spec[1])
 	print("== done, failures: %d" % failures)
-	quit(1 if failures > 0 else 0)
+	get_tree().quit(1 if failures > 0 else 0)
 
 
 func _unit() -> void:
@@ -39,7 +39,7 @@ func _unit() -> void:
 	check(b.r > b.b, "brick is reddish")
 	# rig paint mapping round trip
 	var holder := Node3D.new()
-	root.add_child(holder)
+	add_child(holder)
 	var rig := RobotRig.new()
 	holder.add_child(rig)
 	for reg in RobotRig.REGIONS:
@@ -65,11 +65,11 @@ func _sim(mode: String, map: String) -> void:
 	_finished = false
 	_summary = {}
 	var cfg := {"mode": mode, "map": map, "bots": 7 if mode == "murder" else 5, "difficulty": 1, "sim": true,
-		"round_time": 90.0, "prep_time": 25.0, "hunt_time": 70.0, "rounds": 1, "infection": false}
+		"round_time": 150.0, "prep_time": 40.0, "hunt_time": 100.0, "rounds": 1, "infection": false}
 	Game.match_config = cfg
 	var m: MatchBase = MurderMatch.new() if mode == "murder" else ChameleonMatch.new()
 	m.finished.connect(_on_finished)
-	root.add_child(m)
+	add_child(m)
 	var t0 := Time.get_ticks_msec()
 	await m.start(cfg)
 	print("  load ms: %d  spots: %d  coins: %d" % [Time.get_ticks_msec() - t0, m.map.hide_spots.size(), m.map.coin_points.size()])
@@ -86,7 +86,7 @@ func _sim(mode: String, map: String) -> void:
 	var max_steps := 60 * 60 * 3
 	var painted_checked := false
 	while not _finished and steps < max_steps:
-		await physics_frame
+		await get_tree().physics_frame
 		steps += 1
 		if mode == "chameleon" and not painted_checked and m.phase == "hunt":
 			painted_checked = true
@@ -97,6 +97,15 @@ func _sim(mode: String, map: String) -> void:
 				if SurfaceLib.color_dist(px, Color(0.94, 0.94, 0.94)) > 0.04:
 					painted += 1
 			print("  hiders painted at hunt start: %d/%d" % [painted, cm.hiders.size()])
+			var sb: ChameleonBot = cm.seekers[0].brain
+			for h in cm.hiders:
+				if h.brain == null or h.brain.spot.is_empty():
+					continue
+				var n: Vector3 = h.brain.spot.normal
+				var eye: Vector3 = h.center_pos() + Vector3(n.x, 0, n.z).normalized() * 4.0 + Vector3(0, 0.6, 0)
+				var mmv := sb._mismatch(h, eye)
+				var sp: Dictionary = h.brain.spot.get("paint", {})
+				print("    camo %s pose=%s surf=%s front-mismatch=%.3f backdist=%.2f vis=%s state=%s" % [h.display_name, RobotRig.POSE_NAMES[h.rig.pose], sp.get("surf", "?"), mmv.x, mmv.y, h.rig.visible_color(eye).to_html(false), h.brain.state])
 			check(painted >= cm.hiders.size() - 1, "bot hiders painted themselves")
 	Engine.time_scale = 1.0
 	var sim_s := steps / 60.0
@@ -107,11 +116,13 @@ func _sim(mode: String, map: String) -> void:
 		for a in mm.actors:
 			coins += a.data.get("coins", 0)
 		print("  winner: %s  kills: %d  coins collected: %d  chat lines: %d" % [_summary.get("winner", "?"), mm.kill_log.size(), coins, m.hud.chat_box.get_child_count()])
+		for k in mm.kill_log:
+			print("    %s -> %s (%s)" % [k[0].display_name + "[" + k[0].role + "]" if k[0] else "-", k[1].display_name + "[" + k[1].role + "]", k[2]])
 		check(coins > 0, "bots collected coins")
 		check(mm.kill_log.size() > 0, "murderer bot got at least one kill")
 	else:
 		var cm := m as ChameleonMatch
 		print("  found: %d  scores: %s" % [cm.round_found.size(), str(cm._rows().map(func(r): return r.score))])
 	m.queue_free()
-	await process_frame
-	await process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame

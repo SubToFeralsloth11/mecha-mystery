@@ -23,6 +23,7 @@ var aggression := 0.2
 var _flee_t := 0.0
 var _opportunity_t := 2.0
 var _last_victim_pos := Vector3.ZERO
+var grace := randf_range(12.0, 30.0)
 
 
 func init(a: Actor, m: Node) -> void:
@@ -194,7 +195,7 @@ func on_self_died(killer: Actor, cause: String) -> void:
 		if killer and killer.role == "sheriff" and actor.role != "murderer":
 			lines = ["why did u shoot me", "IM INNOCENT", "bad sheriff", "wtf sheriff"]
 		var msg: String = humanize(lines.pick_random())
-		gm.get_tree().create_timer(randf_range(1.0, 3.0), false).timeout.connect(func(): gm.chat(actor, msg))
+		gm.after(randf_range(1.0, 3.0), func(): gm.chat(actor, msg))
 
 
 func on_round_end(winner: String) -> void:
@@ -488,6 +489,9 @@ func _try_opportunity(dt: float, max_d: float) -> void:
 	_opportunity_t -= dt
 	if _opportunity_t > 0.0:
 		return
+	var t_total: float = mm.config.get("round_time", MurderMatch.ROUND_TIME)
+	if t_total - mm.time_left < grace and mm.time_left > 45.0:
+		return
 	_opportunity_t = randf_range(1.0, 2.5)
 	var best: Actor = null
 	var bs := 0.0
@@ -503,7 +507,7 @@ func _try_opportunity(dt: float, max_d: float) -> void:
 				continue
 			if w.global_position.distance_to(o.global_position) < 14.0 and line_clear(w.eye_pos(), o.center_pos()):
 				witnesses += 1
-		var s := (1.0 if witnesses == 0 else 0.35 / witnesses) / (1.0 + d / 10.0)
+		var s := (1.0 if witnesses == 0 else (0.35 if aggression > 0.8 else 0.1) / witnesses) / (1.0 + d / 10.0)
 		if o.data.get("has_gun", false):
 			s *= 1.5 if aggression > 0.55 else 0.4
 		if o == mm.player:
@@ -511,7 +515,7 @@ func _try_opportunity(dt: float, max_d: float) -> void:
 		if s > bs:
 			bs = s
 			best = o
-	if best and bs * (0.4 + aggression) > randf_range(0.35, 0.75):
+	if best and bs * (0.35 + aggression) > randf_range(0.4, 0.8):
 		target = best
 		state = "stalk"
 		state_t = 0.0

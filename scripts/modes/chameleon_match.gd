@@ -20,7 +20,6 @@ var round_found := []
 var _seeker_queue: Array = []
 var infection := false
 var intermission_t := 0.0
-var round_start_time := 0.0
 var claimed_spots := {}
 
 # player paint state
@@ -189,7 +188,6 @@ func process_match(delta: float) -> void:
 func _begin_hunt() -> void:
 	phase = "hunt"
 	time_left = float(config.get("hunt_time", HUNT_TIME))
-	round_start_time = Time.get_ticks_msec() / 1000.0
 	for s in seekers:
 		s.frozen = false
 	Sfx.play("go", -4.0)
@@ -269,7 +267,7 @@ func try_bonk(a: Actor, dir: Vector3) -> void:
 	dir.y = 0
 	dir = dir.normalized()
 	var hit_pos := a.global_position + Vector3(0, 0.9, 0) + dir * 1.4
-	get_tree().create_timer(0.16, false).timeout.connect(func():
+	after(0.16, func():
 		if not a.alive or phase != "hunt":
 			return
 		var best: Actor = null
@@ -293,8 +291,17 @@ func try_bonk(a: Actor, dir: Vector3) -> void:
 
 
 func _found(h: Actor, by: Actor) -> void:
-	var t := Time.get_ticks_msec() / 1000.0 - round_start_time
+	if h.role != "hider":
+		return
+	var t := float(config.get("hunt_time", HUNT_TIME)) - time_left
 	h.data.found_time = t
+	h.role = "found"
+	h.frozen = true
+	if headless_sim:
+		var mm := Vector2.ZERO
+		if by.brain:
+			mm = by.brain._mismatch(h, by.eye_pos())
+		print("    found %s by %s at %.0fs pose=%s mismatch=%.3f backdist=%.1f" % [h.display_name, by.display_name, t, RobotRig.POSE_NAMES[h.rig.pose], mm.x, mm.y])
 	Sfx.play3d("found", h.center_pos(), 2.0)
 	fx.confetti(h.center_pos())
 	h.rig.flash(Color(1, 0.3, 0.3), 1.0)
@@ -326,20 +333,20 @@ func _found(h: Actor, by: Actor) -> void:
 		if h.brain:
 			h.brain.on_become_seeker()
 	else:
-		get_tree().create_timer(1.0, false).timeout.connect(func(): _eliminate(h))
+		after(1.0, func(): _eliminate(h))
 	if hiders_left() == 0:
 		_end_round("seekers")
 
 
 func _eliminate(h: Actor) -> void:
-	if h.role != "hider" or phase == "intermission":
+	if h.role != "found" or phase == "intermission":
 		return
 	h.alive = false
 	h.visible = false
 	h.collision_layer = 0
 	h.role = "found"
 	if h == player and not headless_sim:
-		get_tree().create_timer(0.6, false).timeout.connect(func(): spectate_next())
+		after(0.6, func(): spectate_next())
 
 
 func try_pulse(a: Actor) -> void:
@@ -353,7 +360,7 @@ func try_pulse(a: Actor) -> void:
 			continue
 		if h.global_position.distance_to(a.global_position) <= PULSE_RADIUS:
 			var hp := h.center_pos()
-			get_tree().create_timer(0.5 + randf() * 0.6, false).timeout.connect(func():
+			after(0.5 + randf() * 0.6, func():
 				Sfx.play3d("ping", hp, 0.0, 0.0)
 				fx.ring(hp, Color(1.0, 0.85, 0.3), 1.4, 0.5))
 			for s in actors:

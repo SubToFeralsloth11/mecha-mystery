@@ -824,8 +824,8 @@ func bake_navigation() -> void:
 	var nm := NavigationMesh.new()
 	nm.cell_size = 0.15
 	nm.cell_height = 0.1
-	nm.agent_radius = 0.38
-	nm.agent_height = 1.75
+	nm.agent_radius = 0.45
+	nm.agent_height = 1.8
 	nm.agent_max_climb = 0.3
 	nm.agent_max_slope = 40.0
 	nm.region_min_size = 4.0

@@ -645,7 +645,7 @@ func show_round_end(text: String, rows: Array) -> void:
 	round_panel.visible = true
 	round_panel.reset_size()
 	round_panel.position = root.size * 0.5 - round_panel.size * 0.5
-	get_tree().create_timer(6.5, false).timeout.connect(func(): round_panel.visible = false)
+	game_match.after(6.5, func(): round_panel.visible = false)
 
 
 # ================================================================== pause
