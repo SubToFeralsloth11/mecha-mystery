@@ -16,6 +16,8 @@ var level_bar: ProgressBar
 var cfg := {"map": "random", "bots": 7, "difficulty": 1, "player_role": "random", "infection": false, "rounds": 3}
 var _t := 0.0
 var _robots: Array = []
+var left: VBoxContainer
+var right: VBoxContainer
 
 
 func _ready() -> void:
@@ -178,7 +180,7 @@ func _build_ui() -> void:
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(tr)
-	var left := UiKit.vbox(14)
+	left = UiKit.vbox(14)
 	UiKit.place(left, Control.PRESET_TOP_LEFT, Vector2(36, 26), Vector2(620, 660))
 	root.add_child(left)
 	var title := UiKit.label("MECHA MYSTERY", 76, UiKit.ACCENT, true)
@@ -192,9 +194,11 @@ func _build_ui() -> void:
 	cards.add_child(_mode_card("MECHA CHAMELEON", "Paint yourself to blend in.\nOr hunt the hiders.", Color(0.15, 0.55, 0.45), "chameleon"))
 	left.add_child(_options_box())
 	# right column: profile + nav
-	var right := UiKit.vbox(10)
+	right = UiKit.vbox(10)
 	UiKit.place(right, Control.PRESET_TOP_RIGHT, Vector2(-300, 26), Vector2(270, 600))
 	root.add_child(right)
+	root.resized.connect(_fit_layout)
+	_fit_layout.call_deferred()
 	var prof := UiKit.panel()
 	right.add_child(prof)
 	var pv := UiKit.vbox(6)
@@ -230,10 +234,20 @@ func _build_ui() -> void:
 	root.add_child(overlay)
 
 
+func _fit_layout() -> void:
+	if left == null or root.size.y <= 0.0:
+		return
+	var need := maxf(left.get_combined_minimum_size().y, right.get_combined_minimum_size().y) + 40.0
+	var s := minf(1.0, root.size.y / need)
+	left.scale = Vector2(s, s)
+	right.pivot_offset = Vector2(right.size.x, 0)
+	right.scale = Vector2(s, s)
+
+
 func _refresh_profile() -> void:
 	if coins_label == null:
 		return
-	coins_label.text = "● %d coins" % Game.coins
+	coins_label.text = "%d coins" % Game.coins
 	level_label.text = "Level %d" % Game.level()
 	level_bar.value = Game.level_progress() * 100.0
 
@@ -326,8 +340,7 @@ func _show_overlay(title: String, content: Control) -> void:
 	v.add_child(h)
 	v.add_child(content)
 	overlay.visible = true
-	overlay.reset_size()
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	UiKit.fit_center(overlay, root.size)
 
 
 func _open_settings() -> void:
@@ -404,7 +417,7 @@ func _fill_shop(slot: String) -> void:
 		sw.custom_minimum_size = Vector2(185, 40)
 		card.add_child(sw)
 		card.add_child(UiKit.label(it[0], 18, Color.WHITE, true))
-		var txt := "EQUIPPED" if equipped else ("EQUIP" if owned else "%d ●" % it[2])
+		var txt := "EQUIPPED" if equipped else ("EQUIP" if owned else "%d coins" % it[2])
 		var b := UiKit.button(txt, Color(0.2, 0.55, 0.3) if equipped else (Color(0.2, 0.25, 0.4) if owned else Color(0.6, 0.45, 0.1)), 18)
 		b.disabled = equipped
 		var item_id: String = id

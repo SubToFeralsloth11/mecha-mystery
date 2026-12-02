@@ -17,7 +17,7 @@ const STICK_R := 90.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -67,6 +67,10 @@ func _button_layout() -> Array:
 
 
 func _process(_d: float) -> void:
+	var parent := get_parent_control()
+	if parent and size != parent.size:
+		position = Vector2.ZERO
+		size = parent.size
 	buttons = _button_layout()
 	queue_redraw()
 

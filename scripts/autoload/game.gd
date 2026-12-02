@@ -16,7 +16,7 @@ var coins := 0
 var xp := 0
 var owned: Array = ["color_white", "hat_none", "knife_classic", "gun_classic"]
 var equipped := {"color": "color_white", "hat": "hat_none", "knife": "knife_classic", "gun": "gun_classic"}
-var player_name := "You"
+var player_name := "Player"
 var stats := {"mm_games": 0, "mm_wins": 0, "mm_kills": 0, "ch_games": 0, "ch_found": 0, "ch_survived": 0}
 var settings := {
 	"quality": 2, # 0 low 1 medium 2 high
@@ -84,9 +84,12 @@ func _ready() -> void:
 	is_mobile = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 	if is_web and DisplayServer.is_touchscreen_available():
 		is_mobile = true
+	if is_web:
+		settings.quality = 1
 	if is_mobile:
 		settings.quality = 0
 	_setup_input()
+	print("platform: web=%s mobile=%s touchscreen=%s renderer=%s" % [is_web, is_mobile, DisplayServer.is_touchscreen_available(), RenderingServer.get_current_rendering_method()])
 	load_game()
 	apply_settings()
 

@@ -44,7 +44,8 @@ func build(id: String) -> void:
 	geo = Node3D.new()
 	geo.name = "Geo"
 	nav.add_child(geo)
-	_shadow_budget = [0, 3, 8][int(Game.settings.quality)]
+	# WebGL/compatibility renders each shadowed omni light as 6 extra passes: keep them off there
+	_shadow_budget = 0 if Game.compat else [0, 3, 8][int(Game.settings.quality)]
 	_setup_environment(id)
 	match id:
 		"factory":
@@ -66,19 +67,21 @@ func _setup_environment(id: String) -> void:
 		sm.ground_horizon_color = Color(0.55, 0.48, 0.42)
 		sm.sun_angle_max = 30.0
 	else:
-		sm.sky_top_color = Color(0.25, 0.48, 0.82)
-		sm.sky_horizon_color = Color(0.72, 0.82, 0.92)
+		sm.sky_top_color = Color(0.16, 0.38, 0.78)
+		sm.sky_horizon_color = Color(0.62, 0.76, 0.92)
+		sm.sun_angle_max = 25.0
+		sm.sky_curve = 0.12
 		sm.ground_horizon_color = Color(0.5, 0.55, 0.5)
 	sm.ground_bottom_color = Color(0.2, 0.22, 0.2)
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.5
 	env.ambient_light_sky_contribution = 0.85
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.95
 	env.tonemap_white = 6.0
 	env.glow_enabled = Game.settings.quality >= 1
 	env.glow_intensity = 0.45
@@ -88,8 +91,6 @@ func _setup_environment(id: String) -> void:
 		env.ssao_enabled = Game.settings.quality >= 1
 		env.ssao_radius = 1.2
 		env.ssao_intensity = 1.6
-		env.ssil_enabled = Game.settings.quality >= 2
-		env.ssil_intensity = 0.6
 		env.sdfgi_enabled = false
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -108,8 +109,8 @@ func _setup_environment(id: String) -> void:
 	sun.light_color = Color(1.0, 0.95, 0.86) if id != "factory" else Color(1.0, 0.86, 0.7)
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
-	sun.directional_shadow_max_distance = 45.0 if Game.settings.quality >= 1 else 28.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Game.settings.quality >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = (45.0 if Game.settings.quality >= 1 else 28.0) * (0.7 if Game.compat else 1.0)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Game.settings.quality >= 2 and not Game.compat else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 
 
@@ -421,7 +422,7 @@ func _build_rooms() -> void:
 		for i in pts.size():
 			var p: Vector2 = pts[i]
 			add_box(Vector3(p.x, h - 0.03, p.y), Vector3(0.9, 0.06, 0.9), "light_panel", false)
-			add_light(Vector3(p.x, h - 0.45, p.y), r.light, 1.35 if h < 5 else 2.4, rng if h < 5 else rng * 1.4, i == 0)
+			add_light(Vector3(p.x, h - 0.45, p.y), r.light, 1.15 if h < 5 else 2.2, rng if h < 5 else rng * 1.4, i == 0)
 	# glass panes in windows
 	for w in windows:
 		var center := Vector3(w.p.x, (w.bottom + w.h) * 0.5, w.p.y)
@@ -440,6 +441,47 @@ func _build_rooms() -> void:
 			add_box(Vector3(d.p.x, d.h * 0.5, d.p.y - d.w * 0.5 - 0.04), Vector3(th, d.h, 0.08), "wood_trim", false)
 			add_box(Vector3(d.p.x, d.h * 0.5, d.p.y + d.w * 0.5 + 0.04), Vector3(th, d.h, 0.08), "wood_trim", false)
 			add_box(Vector3(d.p.x, d.h + 0.05, d.p.y), Vector3(th, 0.1, d.w + 0.16), "wood_trim", false)
+
+
+## Visual gable roof over a rectangle (ridge along x), tiled slopes + brick gables.
+func _gable_roof(r: Rect2, base_y: float, rise: float, over: float) -> void:
+	var x0 := r.position.x - over
+	var x1 := r.end.x + over
+	var z0 := r.position.y - over
+	var z1 := r.end.y + over
+	var zc := r.get_center().y
+	var top := base_y + rise
+	var drop := rise * over / (r.size.y * 0.5)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quads := [
+		[Vector3(x0, base_y - drop, z1), Vector3(x1, base_y - drop, z1), Vector3(x1, top, zc), Vector3(x0, top, zc)],
+		[Vector3(x1, base_y - drop, z0), Vector3(x0, base_y - drop, z0), Vector3(x0, top, zc), Vector3(x1, top, zc)],
+	]
+	for q in quads:
+		var n: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+		for i in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(n)
+			st.add_vertex(q[i])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = SurfaceLib.material("roof_tiles")
+	geo.add_child(mi)
+	var g := SurfaceTool.new()
+	g.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x in [r.position.x - 0.2, r.end.x + 0.2]:
+		var n := Vector3(signf(x - r.get_center().x), 0, 0)
+		var tri := [Vector3(x, base_y, r.position.y - 0.2), Vector3(x, base_y, r.end.y + 0.2), Vector3(x, top - 0.1, zc)]
+		var order := [0, 1, 2] if n.x > 0 else [0, 2, 1]
+		for i in order:
+			g.set_normal(n)
+			g.add_vertex(tri[i])
+	var gm := MeshInstance3D.new()
+	gm.mesh = g.commit()
+	gm.material_override = SurfaceLib.material(ext_surf)
+	geo.add_child(gm)
+	# chimney
+	add_box(Vector3(r.position.x + 4.0, top - 0.6, zc + 3.0), Vector3(1.2, 3.0, 1.2), ext_surf, false)
 
 
 func door(x: float, z: float, axis: String, w := 1.6, h := 2.3) -> void:
@@ -505,9 +547,10 @@ func _build_mansion() -> void:
 	window(-18, -6, "z", 2.4)
 	window(18, 9, "z", 2.4)
 	_build_rooms()
+	_gable_roof(building, 3.75, 3.4, 0.7)
 	_mansion_props()
 	_mansion_outside()
-	seeker_spawn = Vector3(0, 0.1, 10.5)
+	seeker_spawn = Vector3(14.0, 0.1, -2.0)
 	for i in 10:
 		var a := TAU * i / 10.0
 		spawn_points.append(Vector3(sin(a) * 2.6, 0.1, 9.5 + cos(a) * 2.2))
@@ -605,7 +648,12 @@ func _mansion_props() -> void:
 
 func _mansion_outside() -> void:
 	# ground + boundary
-	add_box(Vector3(0, -0.15, 6), Vector3(64, 0.3, 64), "grass")
+	add_box(Vector3(0, -0.17, 6), Vector3(64, 0.3, 64), "grass")
+	add_box(Vector3(0, -0.2, 6), Vector3(160, 0.3, 160), "grass", false)
+	for i in 22:
+		var a := TAU * i / 22.0 + randf_range(-0.08, 0.08)
+		var rr := randf_range(38.0, 46.0)
+		tree(sin(a) * rr, 6.0 + cos(a) * rr, randf_range(1.3, 1.9))
 	var b := Rect2(-28, -22, 56, 56)
 	for side in 4:
 		var hx := b.size.x * 0.5
@@ -703,7 +751,7 @@ func _build_factory() -> void:
 	_build_rooms()
 	_factory_props()
 	_factory_outside()
-	seeker_spawn = Vector3(0, 0.1, -4)
+	seeker_spawn = Vector3(10.0, 0.1, 8.0)
 	for i in 10:
 		var a := TAU * i / 10.0
 		spawn_points.append(Vector3(sin(a) * 3.0, 0.1, -6.0 + cos(a) * 2.4))
@@ -783,7 +831,8 @@ func _factory_props() -> void:
 
 
 func _factory_outside() -> void:
-	add_box(Vector3(0, -0.15, -9), Vector3(64, 0.3, 58), "asphalt")
+	add_box(Vector3(0, -0.17, -9), Vector3(64, 0.3, 58), "asphalt")
+	add_box(Vector3(0, -0.2, -9), Vector3(160, 0.3, 160), "grass", false)
 	var b := Rect2(-30, -36, 60, 54)
 	add_box(Vector3(0, 1.6, b.position.y), Vector3(b.size.x, 3.2, 0.3), "wall_brick_f")
 	add_box(Vector3(0, 1.6, b.end.y), Vector3(b.size.x, 3.2, 0.3), "wall_brick_f")

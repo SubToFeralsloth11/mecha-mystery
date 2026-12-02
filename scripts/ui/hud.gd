@@ -139,7 +139,7 @@ func _build_overlays() -> void:
 	blind_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	blind.add_child(blind_label)
 	death_label = UiKit.label("", 40, UiKit.DANGER, true, HORIZONTAL_ALIGNMENT_CENTER)
-	UiKit.place(death_label, Control.PRESET_CENTER, Vector2(-450, -260), Vector2(900, 120))
+	UiKit.place(death_label, Control.PRESET_CENTER, Vector2(-450, -150), Vector2(900, 120))
 	death_label.visible = false
 	root.add_child(death_label)
 	role_card = UiKit.panel()
@@ -206,7 +206,7 @@ func _update_murder() -> void:
 	var role_col := {"murderer": UiKit.DANGER, "sheriff": Color(0.4, 0.7, 1), "hero": Color(0.4, 0.9, 1), "innocent": UiKit.GOOD}
 	role_label.text = p.role.to_upper() if p.alive else "SPECTATING"
 	role_label.add_theme_color_override("font_color", role_col.get(p.role, Color.WHITE) if p.alive else Color(0.7, 0.7, 0.8))
-	coins_label.text = "● %d / %d" % [p.data.get("coins", 0), MurderMatch.COIN_BAG]
+	coins_label.text = "Coins %d / %d" % [p.data.get("coins", 0), MurderMatch.COIN_BAG]
 	crosshair.visible = p.alive and mm.phase == "play"
 	(crosshair as Crosshair).mode = "gun" if p.data.get("has_gun", false) else ("knife" if p.role == "murderer" else "dot")
 	var ab := ""
@@ -240,7 +240,7 @@ func _update_chameleon() -> void:
 		return
 	role_label.text = (p.role.to_upper() if p.role != "found" else "FOUND") if p.alive or p.role == "found" else "SPECTATING"
 	role_label.add_theme_color_override("font_color", ChameleonMatch.SEEKER_COLOR if p.role == "seeker" else UiKit.GOOD)
-	coins_label.text = "★ %d pts" % cm.scores.get(p, 0)
+	coins_label.text = "%d pts" % cm.scores.get(p, 0)
 	crosshair.visible = p.alive and not cm.paint_on and cm.phase != "intermission"
 	(crosshair as Crosshair).mode = "dot"
 	var ab := ""
@@ -289,13 +289,13 @@ func show_role(role: String, round_i := 0, rounds := 0) -> void:
 	v.add_child(UiKit.label(role.to_upper(), 82, col.get(role, Color.WHITE), true, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UiKit.label(desc.get(role, ""), 20, Color.WHITE, false, HORIZONTAL_ALIGNMENT_CENTER))
 	role_card.visible = true
-	role_card.reset_size()
-	role_card.position = root.size * 0.5 - role_card.size * 0.5 - Vector2(0, 60)
+	var s := UiKit.fit(role_card, root.size)
+	role_card.position = root.size * 0.5 - role_card.size * 0.5 - Vector2(0, 40)
 	role_card.pivot_offset = role_card.size * 0.5
-	role_card.scale = Vector2(0.6, 0.6)
+	role_card.scale = Vector2(0.6, 0.6) * s
 	role_card.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_property(role_card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(role_card, "scale", Vector2(s, s), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(role_card, "modulate:a", 1.0, 0.25)
 	tw.tween_interval(3.4)
 	tw.tween_property(role_card, "modulate:a", 0.0, 0.4)
@@ -321,7 +321,7 @@ func add_chat(n: String, col: Color, msg: String, dead := false) -> void:
 	rl.add_theme_constant_override("outline_size", 5)
 	var c := col.lightened(0.25)
 	var dead_tag := "[color=#999999][DEAD] [/color]" if dead else ""
-	rl.text = "%s[color=#%s]%s:[/color] %s" % [dead_tag, c.to_html(false), n.xml_escape(), msg.xml_escape()]
+	rl.text = "%s[color=#%s]%s:[/color] %s" % [dead_tag, c.to_html(false), n.replace("[", "[lb]"), msg.replace("[", "[lb]")]
 	rl.set_meta("t", Time.get_ticks_msec() / 1000.0)
 	chat_box.add_child(rl)
 	while chat_box.get_child_count() > 8:
@@ -340,7 +340,7 @@ func add_system(msg: String, col: Color) -> void:
 	rl.add_theme_font_size_override("normal_font_size", 19)
 	rl.add_theme_constant_override("outline_size", 5)
 	rl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	rl.text = "[color=#%s]» %s[/color]" % [col.to_html(false), msg.xml_escape()]
+	rl.text = "[color=#%s]» %s[/color]" % [col.to_html(false), msg.replace("[", "[lb]")]
 	rl.set_meta("t", Time.get_ticks_msec() / 1000.0)
 	chat_box.add_child(rl)
 	while chat_box.get_child_count() > 8:
@@ -358,10 +358,10 @@ func add_kill(killer: String, victim: String, cause: String, kc: Color, vc: Colo
 	p.add_theme_stylebox_override("panel", sb)
 	var h := UiKit.hbox(8)
 	p.add_child(h)
-	var icon := {"knife": "🗡", "thrown knife": "🗡↗", "gun": "▬▶", "penalty": "✖", "found": "🔨"}
+	var icon := {"knife": "stabbed", "thrown knife": "sniped", "gun": "shot", "penalty": "x", "found": "found"}
 	if killer != "":
 		h.add_child(UiKit.label(killer, 18, kc.lightened(0.3), true))
-	h.add_child(UiKit.label(icon.get(cause, "✖"), 18, Color.WHITE))
+	h.add_child(UiKit.label(icon.get(cause, "x"), 16, Color(0.85, 0.85, 0.9)))
 	h.add_child(UiKit.label(victim, 18, vc.lightened(0.3), true))
 	p.set_meta("t", Time.get_ticks_msec() / 1000.0)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -476,7 +476,7 @@ func _build_paint_panel() -> void:
 	palette_box = UiKit.hbox(4)
 	v.add_child(UiKit.label("Recent colours", 16, Color(0.8, 0.85, 0.9)))
 	v.add_child(palette_box)
-	v.add_child(UiKit.label("Shade (darker ↔ lighter)", 16, Color(0.8, 0.85, 0.9)))
+	v.add_child(UiKit.label("Shade (darker - lighter)", 16, Color(0.8, 0.85, 0.9)))
 	shade_slider = UiKit.slider(-0.6, 0.6, 0.0)
 	shade_slider.value_changed.connect(func(val): (game_match as ChameleonMatch).set_shade(val))
 	v.add_child(shade_slider)
@@ -484,7 +484,7 @@ func _build_paint_panel() -> void:
 	brush_slider = UiKit.slider(0.02, 0.25, 0.07)
 	brush_slider.value_changed.connect(func(val): (game_match as ChameleonMatch).set_brush(val))
 	v.add_child(brush_slider)
-	v.add_child(UiKit.label("Gloss (matte ↔ shiny)", 16, Color(0.8, 0.85, 0.9)))
+	v.add_child(UiKit.label("Gloss (matte - shiny)", 16, Color(0.8, 0.85, 0.9)))
 	var gs := UiKit.slider(0.05, 1.0, 0.55)
 	gs.value_changed.connect(func(val): (game_match as ChameleonMatch).set_gloss(1.05 - val))
 	v.add_child(gs)
@@ -530,8 +530,8 @@ func _build_paint_panel() -> void:
 func show_paint_panel(on: bool) -> void:
 	paint_panel.visible = on
 	if on:
-		paint_panel.reset_size()
-		paint_panel.position = Vector2(root.size.x - paint_panel.size.x - 16, maxf(10.0, root.size.y * 0.5 - paint_panel.size.y * 0.5))
+		var s := UiKit.fit(paint_panel, root.size, 8.0)
+		paint_panel.position = Vector2(root.size.x - paint_panel.size.x * s - 10, maxf(6.0, (root.size.y - paint_panel.size.y * s) * 0.5))
 		var cm := game_match as ChameleonMatch
 		tool_buttons["camo"].text = "Camo Fill (%dx)" % cm.camo_uses
 		if touch:
@@ -630,8 +630,7 @@ func _fill_scoreboard() -> void:
 	else:
 		rows = (game_match as ChameleonMatch)._rows()
 		v.add_child(_table(rows, [["name", "Robot"], ["role", "Role"], ["score", "Points"]]))
-	score_panel.reset_size()
-	score_panel.position = root.size * 0.5 - score_panel.size * 0.5
+	UiKit.fit_center(score_panel, root.size)
 
 
 func show_round_end(text: String, rows: Array) -> void:
@@ -643,8 +642,7 @@ func show_round_end(text: String, rows: Array) -> void:
 	v.add_child(_table(rows, [["name", "Robot"], ["role", "Role"], ["score", "Points"]]))
 	v.add_child(UiKit.label("Next round starting...", 18, Color(0.8, 0.85, 0.9), false, HORIZONTAL_ALIGNMENT_CENTER))
 	round_panel.visible = true
-	round_panel.reset_size()
-	round_panel.position = root.size * 0.5 - round_panel.size * 0.5
+	UiKit.fit_center(round_panel, root.size)
 	game_match.after(6.5, func(): round_panel.visible = false)
 
 
@@ -686,8 +684,7 @@ func _build_pause() -> void:
 		get_tree().paused = false
 		game_match.finish({"mode": game_match.mode_name(), "quit": true}))
 	v.add_child(q)
-	pause_panel.reset_size()
-	pause_panel.position = root.size * 0.5 - pause_panel.size * 0.5
+	UiKit.fit_center(pause_panel, root.size)
 
 
 class Crosshair extends Control:

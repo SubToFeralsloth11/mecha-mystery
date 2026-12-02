@@ -63,12 +63,12 @@ func setup(n: String, col: Color, player := false) -> void:
 	nametag.text = n
 	nametag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	nametag.position.y = 2.25
-	nametag.font_size = 44
-	nametag.pixel_size = 0.004
+	nametag.font_size = 34
+	nametag.pixel_size = 0.0011
 	nametag.outline_size = 12
 	nametag.modulate = Color(1, 1, 1, 0.92)
 	nametag.no_depth_test = false
-	nametag.fixed_size = false
+	nametag.fixed_size = true
 	add_child(nametag)
 	if player:
 		nametag.visible = false

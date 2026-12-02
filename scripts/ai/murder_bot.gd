@@ -131,7 +131,8 @@ func on_accusation(speaker: Actor, accused: Actor) -> void:
 			suspicion[speaker] = suspicion.get(speaker, 0.0) + 0.6
 		return
 	if known_murderer == accused:
-		if randf() < chatty * 0.4:
+		if randf() < chatty * 0.4 and chat_cd <= 0.0:
+			chat_cd = 6.0
 			say(["yes its %s" % short_name(accused), "confirmed", "^^", "i saw it too", "true"].pick_random(), 0.4)
 		return
 	var trust := 0.55
@@ -447,8 +448,10 @@ func _think_murderer(dt: float) -> void:
 	for g in _armed_threats():
 		var gd := actor.global_position.distance_to(g.global_position)
 		var hunted: bool = g.brain and g.brain.get("target") == actor
-		if g == mm.player and gd < 14.0:
-			hunted = hunted or randf() < 0.3
+		if g == mm.player and gd < 22.0 and mm.cam and mm.cam.aim:
+			# the human sheriff is aiming right at us
+			var to: Vector3 = actor.center_pos() - mm.cam.cam.global_position
+			hunted = hunted or mm.cam.look_dir().angle_to(to) < 0.12
 		if hunted and gd < 24.0 and can_see(g, 200.0, 24.0):
 			if actor.data.throw_cd <= 0.0 and skill > 0.3 and randf() < 0.5 + skill * 0.4:
 				var lead: Vector3 = g.velocity * (gd / MurderMatch.KNIFE_SPEED) * skill

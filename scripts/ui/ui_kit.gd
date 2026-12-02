@@ -170,3 +170,22 @@ static func place(c: Control, preset: int, off: Vector2, sz: Vector2) -> void:
 	c.offset_top = off.y
 	c.offset_right = off.x + sz.x
 	c.offset_bottom = off.y + sz.y
+
+
+## Shrink `c` (never grow) so it fits inside `avail` minus `margin`; returns the scale used.
+static func fit(c: Control, avail: Vector2, margin := 16.0) -> float:
+	c.scale = Vector2.ONE
+	c.reset_size()
+	var sz := c.get_combined_minimum_size().max(c.size)
+	if sz.x <= 0.0 or sz.y <= 0.0:
+		return 1.0
+	var s := minf(1.0, minf((avail.x - margin * 2.0) / sz.x, (avail.y - margin * 2.0) / sz.y))
+	c.scale = Vector2(s, s)
+	return s
+
+
+## Fit and centre `c` (top-left anchored) inside `avail`.
+static func fit_center(c: Control, avail: Vector2, margin := 16.0) -> void:
+	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var s := fit(c, avail, margin)
+	c.position = (avail - c.size * s) * 0.5

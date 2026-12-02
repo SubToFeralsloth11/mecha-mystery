@@ -8,6 +8,8 @@ var only := OS.get_environment("CAP_ONLY")
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
+	if OS.get_environment("CAP_TOUCH") == "1":
+		Game.settings.touch_controls = 1
 	get_tree().create_timer(170.0).timeout.connect(func(): get_tree().quit())
 	_run.call_deferred()
 

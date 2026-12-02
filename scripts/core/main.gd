@@ -13,6 +13,9 @@ var _last_config := {}
 func _ready() -> void:
 	apply_video(get_viewport())
 	Engine.max_fps = 0
+	if Game.is_mobile:
+		# phones: bigger UI so text and buttons stay readable and tappable
+		get_window().content_scale_factor = 1.3
 	show_menu()
 
 
@@ -23,8 +26,9 @@ static func apply_video(vp: Viewport) -> void:
 	if Game.is_mobile:
 		scale = minf(scale, 0.75)
 	vp.scaling_3d_scale = scale
-	vp.msaa_3d = Viewport.MSAA_2X if q >= 2 and not Game.is_mobile else Viewport.MSAA_DISABLED
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q >= 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.msaa_3d = Viewport.MSAA_2X if q >= 2 and not Game.is_mobile and not Game.compat else Viewport.MSAA_DISABLED
+	if not Game.compat:
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q >= 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.positional_shadow_atlas_size = [1024, 2048, 4096][q]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][q], true)
 

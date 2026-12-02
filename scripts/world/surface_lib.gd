@@ -31,6 +31,7 @@ static var DEFS := {
 	"fence": [PLAIN, "#26272b", "#26272b", 1.0, 0.4, 0.7, 0.03],
 	"water": [PLAIN, "#2f7397", "#2f7397", 1.0, 0.05, 0.1, 0.08],
 	"roof": [PLAIN, "#3a3e46", "#3a3e46", 1.0, 0.8, 0.0, 0.05],
+	"roof_tiles": [PLANKS, "#7c3a2c", "#5e2a20", 0.9, 0.7, 0.0, 0.1],
 	"wood_trim": [PLAIN, "#4a2c1a", "#4a2c1a", 1.0, 0.5, 0.0, 0.05],
 	"glass": [PLAIN, "#a8c8d8", "#a8c8d8", 1.0, 0.05, 0.0, 0.0],
 	"rug_blue": [DAMASK, "#2d4870", "#c9a548", 1.2, 0.95, 0.0, 0.1],
@@ -77,7 +78,7 @@ static func material(id: String) -> Material:
 	m.set_shader_parameter("metal", d[5])
 	m.set_shader_parameter("noise_amt", d[6])
 	if id == "light_panel":
-		m.set_shader_parameter("emission", 2.5)
+		m.set_shader_parameter("emission", 1.3)
 	if id == "glass":
 		var g := StandardMaterial3D.new()
 		g.albedo_color = Color(0.7, 0.85, 0.95, 0.18)

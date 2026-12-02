@@ -80,8 +80,9 @@ func _ready() -> void:
 	h.add_child(a)
 	h.add_child(m)
 	v.add_child(h)
-	p.reset_size()
-	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	var s := UiKit.fit(p, root.size)
+	p.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	p.position = (root.size - p.size) * 0.5
 	p.pivot_offset = p.size * 0.5
-	p.scale = Vector2(0.8, 0.8)
-	create_tween().tween_property(p, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK)
+	p.scale = Vector2(0.8, 0.8) * s
+	create_tween().tween_property(p, "scale", Vector2(s, s), 0.3).set_trans(Tween.TRANS_BACK)

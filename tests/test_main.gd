@@ -26,8 +26,67 @@ func _run() -> void:
 		if only != "" and only != spec[0] + "_" + spec[1]:
 			continue
 		await _sim(spec[0], spec[1])
+	if only == "" or only == "flow":
+		await _flow()
 	print("== done, failures: %d" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## Menu -> murder (real player HUD) -> results -> play again -> chameleon -> menu.
+func _flow() -> void:
+	print("== flow")
+	var main := Main.new()
+	add_child(main)
+	await get_tree().process_frame
+	check(main.menu != null, "menu shown")
+	main.start_match({"mode": "murder", "map": "mansion", "bots": 5, "difficulty": 1, "round_time": 12.0, "player_role": "innocent"})
+	var res: ResultsScreen = await _wait_results(main, 60.0)
+	check(res != null, "murder match reached results")
+	if res:
+		res.again.emit()
+		await get_tree().process_frame
+		check(main.current != null, "play again started a new match")
+		res = await _wait_results(main, 60.0)
+		check(res != null, "second match reached results")
+	# chameleon with the human as hider: paint mode, eyedrop, camo, poses, then quit via pause path
+	if res:
+		res.to_menu.emit()
+		await get_tree().process_frame
+	main.start_match({"mode": "chameleon", "map": "factory", "bots": 4, "difficulty": 1, "rounds": 1, "prep_time": 6.0, "hunt_time": 6.0, "player_role": "hider"})
+	while main.current == null or main.current.phase == "loading":
+		await get_tree().process_frame
+	var cm := main.current as ChameleonMatch
+	cm.player_action("paint_mode", true)
+	check(cm.paint_on, "paint mode opens")
+	cm.pick_color(Color(0.3, 0.5, 0.2))
+	cm.set_tool("fill_all")
+	check(SurfaceLib.color_dist(cm.player.rig.atlas.get_pixel(100, 100), Color(0.3, 0.5, 0.2)) < 0.02, "fill all paints the body")
+	cm.player.rig.undo()
+	cm.set_player_pose(RobotRig.Pose.BALL)
+	cm.player_action("paint_mode", true)
+	check(not cm.paint_on, "paint mode closes")
+	res = await _wait_results(main, 60.0)
+	check(res != null, "chameleon match reached results")
+	if res:
+		res.to_menu.emit()
+		await get_tree().process_frame
+		check(main.menu != null, "back to menu")
+	main.queue_free()
+	await get_tree().process_frame
+
+
+func _wait_results(main: Main, timeout: float) -> ResultsScreen:
+	Engine.time_scale = 4.0
+	var t := 0.0
+	while t < timeout:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		for c in main.get_children():
+			if c is ResultsScreen and not c.is_queued_for_deletion():
+				Engine.time_scale = 1.0
+				return c
+	Engine.time_scale = 1.0
+	return null
 
 
 func _unit() -> void:
