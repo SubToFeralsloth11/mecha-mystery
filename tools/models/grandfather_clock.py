@@ -1,0 +1,33 @@
+from modelz import *
+
+quality(24)
+material('wood_cherry', color='#7b3a20', rough=0.4)
+material('wood_cherry_dark', color='#552613', rough=0.45)
+material('clock_face', color='#f3ead4', rough=0.6)
+material('metal_brass', color='#c79f4b', metal=1.0, rough=0.25)
+material('glass', color='#bcd7e0', rough=0.05, opacity=0.35)
+material('clock_hands', color='#1d1a17', rough=0.5)
+
+W, H, D = 0.5, 2.1, 0.35
+box('plinth', (W, 0.12, D), bevel=0.01, bevel_segments=2, mat='wood_cherry_dark', at=(0, 0.06, 0))
+box('base', (W - 0.04, 0.4, D - 0.04), bevel=0.01, bevel_segments=2, mat='wood_cherry', at=(0, 0.12 + 0.2, 0))
+box('base_cap', (W - 0.02, 0.04, D - 0.02), bevel=0.01, bevel_segments=2, mat='wood_cherry_dark', at=(0, 0.54, 0))
+trunk = box('trunk', (W - 0.12, 0.88, D - 0.1), bevel=0.01, bevel_segments=2, mat='wood_cherry', at=(0, 0.56 + 0.44, -0.02))
+cut(trunk, box('trunk_recess', (0.2, 0.62, 0.12), at=(0, 1.0, (D - 0.1) / 2 - 0.02)))
+box('trunk_window', (0.2, 0.62, 0.01), mat='glass', at=(0, 1.0, (D - 0.1) / 2 - 0.02 + 0.005))
+cylinder('pendulum_rod', r=0.006, h=0.5, segments=6, mat='metal_brass', at=(0, 1.06, (D - 0.1) / 2 - 0.04))
+cylinder('pendulum_bob', r=0.06, h=0.015, axis='z', segments=20, mat='metal_brass', at=(0, 0.86, (D - 0.1) / 2 - 0.04))
+box('hood_cap_low', (W - 0.02, 0.04, D - 0.02), bevel=0.01, bevel_segments=2, mat='wood_cherry_dark', at=(0, 1.46, 0))
+box('hood', (W - 0.04, 0.48, D - 0.04), bevel=0.012, bevel_segments=2, mat='wood_cherry', at=(0, 1.48 + 0.24, 0))
+torus('clock_bezel', R=0.158, r=0.014, axis='z', segments=32, ring_segments=8, mat='metal_brass', at=(0, 1.72, (D - 0.04) / 2 + 0.012))
+cylinder('clock_face', r=0.15, h=0.02, axis='z', mat='clock_face', at=(0, 1.72, (D - 0.04) / 2 + 0.02))
+box('hand_hour', (0.012, 0.08, 0.006), mat='clock_hands', at=(0.0, 1.72 + 0.035, (D - 0.04) / 2 + 0.033)).rotate(z=-60, about=(0, 1.72, 0))
+box('hand_minute', (0.008, 0.12, 0.006), mat='clock_hands', at=(0.0, 1.72 + 0.055, (D - 0.04) / 2 + 0.036)).rotate(z=20, about=(0, 1.72, 0))
+for i in range(12):
+    box(f'tick_{i}', (0.01, 0.025, 0.004), mat='clock_hands', at=(0, 1.72 + 0.125, (D - 0.04) / 2 + 0.031)).rotate(z=i * 30, about=(0, 1.72, 0))
+join('tick_0', *[f'tick_{i}' for i in range(1, 12)]).rename('clock_ticks')
+box('crown_cornice', (W, 0.05, D), bevel=0.01, bevel_segments=2, mat='wood_cherry_dark', at=(0, 1.985, 0))
+extrude('crown_pediment', [(-0.22, 0), (0.22, 0), (0.0, 0.08)], depth=0.06, mat='wood_cherry', center=True).to(y=2.01, z=D / 2 - 0.05, anchor='bottom')
+select('*').to(x=0, z=0).ground()
+expect('*', on_ground=True, max_tris=4000)
+expect('*', size=(0.5, 2.1, 0.35), tol=0.03)

@@ -1,0 +1,117 @@
+extends SceneTree
+## Headless tests: paint/surface maths, then full bot-only simulations of both modes on both maps.
+
+var failures := 0
+var _finished := false
+var _summary := {}
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		print("  ok   ", msg)
+	else:
+		failures += 1
+		print("  FAIL ", msg)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("== unit checks")
+	_unit()
+	var only := OS.get_environment("MM_ONLY")
+	for spec in [["murder", "mansion"], ["chameleon", "factory"], ["murder", "factory"], ["chameleon", "mansion"]]:
+		if only != "" and only != spec[0] + "_" + spec[1]:
+			continue
+		await _sim(spec[0], spec[1])
+	print("== done, failures: %d" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func _unit() -> void:
+	# surface pattern mirror sanity
+	var c1 := SurfaceLib.color_at("floor_marble", Vector3(0.4, 0, 0.4), Vector3.UP)
+	var c2 := SurfaceLib.color_at("floor_marble", Vector3(1.2, 0, 0.4), Vector3.UP)
+	check(SurfaceLib.color_dist(c1, c2) > 0.3, "checker alternates between tiles")
+	var b := SurfaceLib.color_at("ext_brick", Vector3(0.2, 0.08, 0), Vector3.BACK)
+	check(b.r > b.b, "brick is reddish")
+	# rig paint mapping round trip
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var rig := RobotRig.new()
+	holder.add_child(rig)
+	for reg in RobotRig.REGIONS:
+		var r: Rect2i = RobotRig.REGIONS[reg][0]
+		var px := Vector2(r.position.x + r.size.x * 0.3, r.position.y + r.size.y * 0.6)
+		var rest := rig.atlas_to_rest(reg, px.x, px.y)
+		var back := rig.rest_to_atlas(reg, rest)
+		check(back.distance_to(px) < 1.5, "atlas<->rest round trip %s" % reg)
+	rig.fill_all(Color(0.2, 0.6, 0.3))
+	var vc := rig.visible_color(Vector3(0, 1.2, 5))
+	check(SurfaceLib.color_dist(vc, Color(0.2, 0.6, 0.3)) < 0.05, "visible colour matches uniform paint")
+	check(rig.parts.size() == 19, "robot has 19 parts (got %d)" % rig.parts.size())
+	holder.queue_free()
+
+
+func _on_finished(s: Dictionary) -> void:
+	_finished = true
+	_summary = s
+
+
+func _sim(mode: String, map: String) -> void:
+	print("== sim %s on %s" % [mode, map])
+	_finished = false
+	_summary = {}
+	var cfg := {"mode": mode, "map": map, "bots": 7 if mode == "murder" else 5, "difficulty": 1, "sim": true,
+		"round_time": 90.0, "prep_time": 25.0, "hunt_time": 70.0, "rounds": 1, "infection": false}
+	Game.match_config = cfg
+	var m: MatchBase = MurderMatch.new() if mode == "murder" else ChameleonMatch.new()
+	m.finished.connect(_on_finished)
+	root.add_child(m)
+	var t0 := Time.get_ticks_msec()
+	await m.start(cfg)
+	print("  load ms: %d  spots: %d  coins: %d" % [Time.get_ticks_msec() - t0, m.map.hide_spots.size(), m.map.coin_points.size()])
+	check(m.map.hide_spots.size() > 40, "map has hide spots")
+	check(m.map.coin_points.size() > 20, "map has coin points")
+	var path := NavigationServer3D.map_get_path(m.map.nav_map, m.map.spawn_points[0], m.map.random_nav_point(), true)
+	check(path.size() > 1, "navmesh path exists")
+	Engine.time_scale = 4.0
+	Engine.physics_ticks_per_second = 60
+	Engine.max_physics_steps_per_frame = 16
+	var chats := [0]
+	var hud_add := func(): pass
+	var steps := 0
+	var max_steps := 60 * 60 * 3
+	var painted_checked := false
+	while not _finished and steps < max_steps:
+		await physics_frame
+		steps += 1
+		if mode == "chameleon" and not painted_checked and m.phase == "hunt":
+			painted_checked = true
+			var painted := 0
+			var cm := m as ChameleonMatch
+			for h in cm.hiders:
+				var px := h.rig.atlas.get_pixel(128, 128)
+				if SurfaceLib.color_dist(px, Color(0.94, 0.94, 0.94)) > 0.04:
+					painted += 1
+			print("  hiders painted at hunt start: %d/%d" % [painted, cm.hiders.size()])
+			check(painted >= cm.hiders.size() - 1, "bot hiders painted themselves")
+	Engine.time_scale = 1.0
+	var sim_s := steps / 60.0
+	check(_finished, "%s match finished (sim %.0fs)" % [mode, sim_s])
+	if mode == "murder":
+		var mm := m as MurderMatch
+		var coins := 0
+		for a in mm.actors:
+			coins += a.data.get("coins", 0)
+		print("  winner: %s  kills: %d  coins collected: %d  chat lines: %d" % [_summary.get("winner", "?"), mm.kill_log.size(), coins, m.hud.chat_box.get_child_count()])
+		check(coins > 0, "bots collected coins")
+		check(mm.kill_log.size() > 0, "murderer bot got at least one kill")
+	else:
+		var cm := m as ChameleonMatch
+		print("  found: %d  scores: %s" % [cm.round_found.size(), str(cm._rows().map(func(r): return r.score))])
+	m.queue_free()
+	await process_frame
+	await process_frame
